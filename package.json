@@ -1,0 +1,21 @@
+{
+  "name": "tocchienstore-bot",
+  "version": "1.0.0",
+  "description": "Bot Discord ban acc tu dong: buyacc -> thread rieng -> QR VietQR -> doi soat SePay (giong wrshop) -> giao acc",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node --no-deprecation src/index.js",
+    "set-profile": "node scripts/set-profile.js",
+    "demo-card": "node scripts/demo-card.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "googleapis": "^144.0.0"
+  }
+}

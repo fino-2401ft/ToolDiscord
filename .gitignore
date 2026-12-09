@@ -1,0 +1,15 @@
+# Bi mat - KHONG BAO GIO commit nhung file nay
+.env
+credentials.json
+
+# Du lieu don hang (chua thong tin nhay cam)
+data/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# He dieu hanh / editor
+.DS_Store
+Thumbs.db
+.vscode/

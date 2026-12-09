@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($env:DISCORD_TOKEN=\"x\"; $env:BUY_CHANNEL_ID=\"1\"; $env:GOOGLE_SHEET_ID=\"x\"; $env:BANK_ID=\"MB\"; $env:BANK_ACCOUNT=\"1\"; $env:BANK_ACCOUNT_NAME=\"A\"; $env:WEB2M_API_URL=\"http://x\"; node -e \"const d=require\\('discord.js'\\); ['ChannelType','EmbedBuilder','Client','GatewayIntentBits','Partials','Events'].forEach\\(k=>{if\\(!d[k]\\) throw new Error\\('Thieu export: '+k\\)}\\); if\\(!d.ChannelType.PrivateThread\\) throw new Error\\('Thieu PrivateThread'\\); console.log\\('discord.js exports OK'\\); require\\('./src/locks'\\); require\\('./src/orders'\\); require\\('./src/vietqr'\\); require\\('./src/payment'\\); require\\('./src/buyacc'\\); require\\('./src/poller'\\); require\\('./src/config'\\); console.log\\('Tat ca module load OK'\\); const {buildQrUrl}=require\\('./src/vietqr'\\); console.log\\('QR mau:', buildQrUrl\\(8000000,'TCS001A7K2'\\)\\); const o=require\\('./src/orders'\\); console.log\\('Ref mau:', o.generateRef\\('001'\\)\\);\")"
+    ]
+  }
+}
