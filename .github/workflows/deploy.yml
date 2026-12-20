@@ -1,0 +1,46 @@
+name: Deploy
+
+# Chay tren runner self-hosted dat ngay tren VPS (label: furywr).
+# Bot chay bang /home/dev/ToolDiscord/docker-compose.yml (.env, credentials.json, data/ nam tren VPS).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-tooldiscord
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, furywr]
+    timeout-minutes: 20
+    steps:
+      - name: Pull code
+        run: |
+          set -euo pipefail
+          cd /home/dev/ToolDiscord
+          git fetch origin main
+          # Chi fast-forward: neu VPS co commit/sua tay khac main thi dung lai, khong ghi de.
+          git merge --ff-only origin/main
+          git log --oneline -1
+
+      - name: Build and restart bot
+        run: |
+          set -euo pipefail
+          cd /home/dev/ToolDiscord
+          docker compose up -d --build
+
+      - name: Health check
+        run: |
+          set -euo pipefail
+          # Bot khong co cong HTTP: kiem tra container van chay va khong bi restart lien tuc sau 20 giay.
+          sleep 20
+          running=$(docker inspect -f '{{.State.Running}}' tocchienstore-bot)
+          restarts=$(docker inspect -f '{{.RestartCount}}' tocchienstore-bot)
+          docker logs tocchienstore-bot --tail 20
+          if [ "$running" != "true" ] || [ "$restarts" -gt 0 ]; then
+            echo "Bot khong chay on dinh (running=$running, restarts=$restarts)"
+            exit 1
+          fi
+          echo "Bot OK"
