@@ -238,6 +238,7 @@ async function postWebAccount(client, code, { force = false } = {}) {
     gia: detail.price,
     ghiChu: detail.description || '',
     anhList: images,
+    supportsInstallment: detail.supportsInstallment,
   });
 
   const channel = await resolveChannel(client, detail.price);

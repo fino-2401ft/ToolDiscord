@@ -99,7 +99,7 @@ function extractAccCode(message) {
 
 /**
  * Payload gui Discord: content dung format web + anh + nut.
- * @param {object} acc { ma, gia, ghiChu/description, anhList }
+ * @param {object} acc { ma, gia, ghiChu/description, anhList, supportsInstallment? }
  * @param {boolean} [sold]
  */
 function buildAccCard(acc, sold = false) {
@@ -110,7 +110,7 @@ function buildAccCard(acc, sold = false) {
   // Bo anh da an bang lenh xoaanh (chi tren Discord)
   const images = filterImages(ma, all).slice(0, MAX_IMAGES);
 
-  const content = buildListingContent(ma, moTa, gia);
+  const content = buildListingContent(ma, moTa, gia, acc.supportsInstallment);
 
   // Chi dinh kem anh, khong dua text vao embed.
   const embeds = buildImageEmbeds(ma, images);

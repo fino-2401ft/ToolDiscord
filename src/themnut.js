@@ -100,6 +100,7 @@ async function buildPayloadForCode(ma, oldMsg) {
         gia: detail.price,
         ghiChu: detail.description || '',
         anhList,
+        supportsInstallment: detail.supportsInstallment,
       });
     }
   } catch (_) {
