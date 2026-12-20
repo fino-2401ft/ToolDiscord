@@ -1,9 +1,11 @@
 // Doc danh sach / chi tiet acc dang ban tren wrshop web.
 
-const config = require('./config');
+// Doc thang env (khong qua ./config) de bot Telegram dung chung ma khong can bien Discord.
+require('dotenv').config();
 
 function apiBase() {
-  return config.wrshopApiUrl.replace(/\/$/, '');
+  const url = (process.env.WRSHOP_API_URL || '').trim() || 'https://furywr.com';
+  return url.replace(/\/$/, '');
 }
 
 /**

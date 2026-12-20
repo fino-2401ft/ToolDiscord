@@ -36,11 +36,13 @@ jobs:
           set -euo pipefail
           # Bot khong co cong HTTP: kiem tra container van chay va khong bi restart lien tuc sau 20 giay.
           sleep 20
-          running=$(docker inspect -f '{{.State.Running}}' tocchienstore-bot)
-          restarts=$(docker inspect -f '{{.RestartCount}}' tocchienstore-bot)
-          docker logs tocchienstore-bot --tail 20
-          if [ "$running" != "true" ] || [ "$restarts" -gt 0 ]; then
-            echo "Bot khong chay on dinh (running=$running, restarts=$restarts)"
-            exit 1
-          fi
-          echo "Bot OK"
+          for c in tocchienstore-bot tocchienstore-telegram; do
+            running=$(docker inspect -f '{{.State.Running}}' "$c")
+            restarts=$(docker inspect -f '{{.RestartCount}}' "$c")
+            docker logs "$c" --tail 20
+            if [ "$running" != "true" ] || [ "$restarts" -gt 0 ]; then
+              echo "$c khong chay on dinh (running=$running, restarts=$restarts)"
+              exit 1
+            fi
+            echo "$c OK"
+          done

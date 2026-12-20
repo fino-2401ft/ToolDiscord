@@ -10,3 +10,16 @@ services:
       - ./credentials.json:/app/credentials.json:ro
       - ./data:/app/data
     working_dir: /app
+
+  # Bot Telegram: cung code/.env/data voi bot Discord, chay tien trinh rieng.
+  telegram:
+    build: .
+    image: tocchienstore-telegram:local
+    container_name: tocchienstore-telegram
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    working_dir: /app
+    command: ["node", "--no-deprecation", "src/telegram/index.js"]
