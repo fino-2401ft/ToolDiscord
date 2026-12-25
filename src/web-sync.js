@@ -195,11 +195,12 @@ async function dedupeListings(client) {
   return { kept, removed, codes: byCode.size };
 }
 
-async function postWebAccount(client, code, { force = false } = {}) {
+/** known: tin da co cua ma nay neu noi goi vua quet kenh (khoi quet lai 3 kenh cho tung acc). */
+async function postWebAccount(client, code, { force = false, known = null } = {}) {
   const ma = String(code);
 
   // Chong duplicate tren kenh
-  const existing = await findListingsForCode(client, ma);
+  const existing = known || (await findListingsForCode(client, ma));
   if (existing.length > 0 && !force) {
     const keep = existing.sort((a, b) => a.createdTimestamp - b.createdTimestamp)[0];
     state.posted[ma] = {
@@ -257,7 +258,8 @@ async function postWebAccount(client, code, { force = false } = {}) {
   return { ok: true, messageId: msg.id, channelId: channel.id };
 }
 
-async function repostAllFromWeb(client) {
+/** Goi ngay sau deleteAllBotListings: kenh da sach nen khong quet lai. */
+async function repostAllFromWeb(client, onProgress = () => {}) {
   const items = await listAvailableAccounts();
   items.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
 
@@ -269,10 +271,11 @@ async function repostAllFromWeb(client) {
   for (const item of items) {
     const ma = String(item.publicCode);
     try {
-      const res = await postWebAccount(client, ma, { force: true });
+      const res = await postWebAccount(client, ma, { force: true, known: [] });
       if (res.ok) ok += 1;
       else if (res.reason === 'already_posted') ok += 1;
       else fail += 1;
+      onProgress(ok + fail, items.length);
       await new Promise((r) => setTimeout(r, 700));
     } catch (err) {
       fail += 1;
@@ -474,7 +477,7 @@ function withPause(fn) {
 }
 
 /** Dang moi acc dang ban chua co tin tren kenh. */
-function uploadAll(client) {
+function uploadAll(client, onProgress = () => {}) {
   return withPause(async () => {
     state.seeded = true;
     const listed = new Set();
@@ -495,10 +498,11 @@ function uploadAll(client) {
         continue;
       }
       try {
-        const res = await postWebAccount(client, ma, { force: false });
+        const res = await postWebAccount(client, ma, { force: false, known: [] });
         if (res.ok) result.ok += 1;
         else if (res.reason === 'already_posted') result.skip += 1;
         else result.fail += 1;
+        onProgress(result.ok + result.skip + result.fail, items.length);
         await new Promise((r) => setTimeout(r, 500));
       } catch (err) {
         result.fail += 1;
@@ -527,10 +531,10 @@ function removeOne(client, code) {
   });
 }
 
-function resetAll(client) {
+function resetAll(client, onProgress) {
   return withPause(async () => {
     const deleted = await deleteAllBotListings(client);
-    return { deleted, ...(await repostAllFromWeb(client)) };
+    return { deleted, ...(await repostAllFromWeb(client, onProgress)) };
   });
 }
 

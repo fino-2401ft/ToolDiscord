@@ -91,6 +91,13 @@ async function checkText(ma) {
 }
 
 async function run(name, ma, client, progress) {
+  // Bao tien do moi 5 acc; loi sua tin khong lam hong viec dang
+  const onProgress = (done, total) => {
+    if (done % 5 === 0) progress(`⏳ Đang đăng... ${done}/${total}`).catch(() => {});
+  };
+  if (['upload', 'remove', 'uploadall', 'reset'].includes(name) && webSync.status().busy) {
+    await progress('⏳ Bot đang bận việc khác, lệnh này sẽ chạy ngay sau đó...');
+  }
   switch (name) {
     case 'check':
       return checkText(ma);
@@ -103,13 +110,13 @@ async function run(name, ma, client, progress) {
       return n ? `🗑 Đã xóa tin acc **${ma}**.` : `⚠️ Acc **${ma}** không có tin đang đăng.`;
     }
     case 'uploadall': {
-      await progress('⏳ Đang đăng các acc chưa có tin...');
-      const r = await webSync.uploadAll(client);
+      if (!webSync.status().busy) await progress('⏳ Đang đăng các acc chưa có tin...');
+      const r = await webSync.uploadAll(client, onProgress);
       return `✅ /uploadall xong: đăng mới **${r.ok}**, đã có sẵn **${r.skip}**, lỗi/bỏ **${r.fail}** (tổng ${r.total}).`;
     }
     case 'reset': {
-      await progress('⏳ Đang xóa hết tin bán của bot rồi đăng lại...');
-      const r = await webSync.resetAll(client);
+      if (!webSync.status().busy) await progress('⏳ Đang xóa hết tin bán của bot rồi đăng lại...');
+      const r = await webSync.resetAll(client, onProgress);
       return `✅ /reset xong: xóa **${r.deleted}** tin, đăng lại **${r.ok}/${r.total}**, lỗi/bỏ **${r.fail}**.`;
     }
     case 'trangthai': {
@@ -136,11 +143,16 @@ async function handleCommand(interaction) {
 
   const shown = isPrivateCommandChannel(interaction);
   await interaction.deferReply(shown ? {} : { flags: MessageFlags.Ephemeral });
-  // Tin hien trong kenh: sua / xoa bang quyen cua bot, vi token lenh het han sau 15 phut
+  // Lan dau BAT BUOC editReply: msg.edit khong tat trang thai "is thinking..." cua Discord.
+  // Cac lan sau (tin trong kenh) sua / xoa bang quyen cua bot, vi token lenh het han sau 15 phut.
   const msg = shown ? await interaction.fetchReply() : null;
-  const show = (content) => {
+  let answered = false;
+  const show = async (content) => {
     const payload = { content, allowedMentions: { parse: [] } };
-    return msg ? msg.edit(payload) : interaction.editReply(payload);
+    if (msg && answered) return msg.edit(payload);
+    const res = await interaction.editReply(payload);
+    answered = true;
+    return res;
   };
 
   try {
