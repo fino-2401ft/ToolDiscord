@@ -6,6 +6,7 @@ const { createApi, sleep } = require('./api');
 const sync = require('./sync');
 const { escapeHtml } = require('./card');
 const { checkText } = require('./check');
+const { parseSold, parseGop, applyStatus, SOLD_USAGE, GOP_USAGE } = require('../acc-status');
 
 const HELP =
   '<b>Lệnh admin</b> (gõ trong nhóm WRS Admin hoặc chat riêng với bot)\n' +
@@ -13,6 +14,8 @@ const HELP =
   '/upload &lt;mã&gt; — đăng 1 acc (có tin cũ thì thay bằng tin mới)\n' +
   '/remove &lt;mã&gt; — xóa tin 1 acc (lưu lại acc trên web thì tự đăng lại)\n' +
   '/check &lt;mã&gt; — tài khoản, mật khẩu, tình trạng, link web\n' +
+  '/sold &lt;mã&gt; &lt;tên người mua&gt; — đánh dấu đã bán trên web\n' +
+  '/gop &lt;mã&gt; &lt;tiền góp trước&gt; [số ngày] &lt;tên người mua&gt; — đánh dấu đang góp (mặc định 30 ngày)\n' +
   '/reset — gỡ hết tin bot đã đăng rồi đăng lại toàn bộ\n' +
   '/ghimlienhe — đăng và ghim tin liên hệ ở topic Hỗ trợ &amp; Trả góp\n' +
   '/trangthai — tình trạng bot\n' +
@@ -50,6 +53,8 @@ async function main() {
           { command: 'upload', description: 'Đăng 1 acc: /upload <mã>' },
           { command: 'remove', description: 'Xóa tin 1 acc: /remove <mã>' },
           { command: 'check', description: 'Xem thông tin acc: /check <mã>' },
+          { command: 'sold', description: 'Đã bán: /sold <mã> <tên người mua>' },
+          { command: 'gop', description: 'Đang góp: /gop <mã> <tiền góp> [số ngày] <tên>' },
           { command: 'reset', description: 'Gỡ hết rồi đăng lại toàn bộ' },
           { command: 'ghimlienhe', description: 'Ghim tin liên hệ' },
           { command: 'trangthai', description: 'Tình trạng bot' },
@@ -195,6 +200,17 @@ async function main() {
       case 'check': {
         if (!/^\d+$/.test(arg)) return void (await reply(msg, 'Cú pháp: /check &lt;mã&gt;'));
         await handleCheck(msg, arg);
+        return;
+      }
+
+      case 'sold':
+      case 'gop': {
+        if (!isListedAdmin(msg)) {
+          await reply(msg, `⛔ Chỉ admin khai báo trong TG_ADMINS được dùng /${cmd}.`);
+          return;
+        }
+        const payload = cmd === 'sold' ? parseSold(rawArg) : parseGop(rawArg);
+        await reply(msg, escapeHtml(payload ? await applyStatus(payload) : cmd === 'sold' ? SOLD_USAGE : GOP_USAGE));
         return;
       }
 

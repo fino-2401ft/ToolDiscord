@@ -155,11 +155,15 @@ Lệnh chỉ có tác dụng trong **kênh bán acc** (`BUY_CHANNEL_ID`) hoặc 
 /upload <mã>    # đăng 1 acc (có tin cũ thì thay)
 /remove <mã>    # xóa tin 1 acc (lưu lại acc trên web thì tự đăng lại)
 /check <mã>     # tài khoản, mật khẩu, tình trạng, link web — chỉ admin server / chủ shop
+/sold <mã> <tên người mua>                              # đã bán (acc đang góp thì thành tất toán)
+/gop <mã> <tiền góp trước> [số ngày] <tên người mua>    # đang góp, mặc định 30 ngày
 /reset          # xóa hết tin bán của bot rồi đăng lại
 /trangthai      # tình trạng bot
 ```
 Gõ trong `COMMAND_CHANNEL_ID` (kênh phải ẩn với @everyone): kết quả hiện trong kênh rồi tự xóa sau `DISCORD_CLEANUP_SECONDS` giây (mặc định 10 phút). Gõ ở kênh khác: chỉ người gõ thấy.
 Các lệnh chữ cũ bên dưới vẫn dùng được.
+
+`/sold`, `/gop` ghi thẳng lên web (đơn hàng, hạn góp, Google Sheet tự cập nhật), chỉ admin dùng được. Cần `BOT_API_KEY` trùng nhau trong `.env` của bot và của web. Ghi nhầm thì sửa trên trang admin web.
 
 ### 🟢 `dangacc` — thêm & đăng acc *(chỉ nhân viên / admin)*
 ```
@@ -265,6 +269,8 @@ Lệnh (chỉ admin trong `TG_ADMINS`, gõ trong nhóm kín **WRS Admin** (`TG_A
 /upload <mã>    # đăng 1 acc (có tin cũ thì thay)
 /remove <mã>    # xóa tin 1 acc
 /check <mã>     # tài khoản, mật khẩu, tình trạng, link web
+/sold <mã> <tên người mua>                              # đã bán (acc đang góp thì thành tất toán)
+/gop <mã> <tiền góp trước> [số ngày] <tên người mua>    # đang góp, mặc định 30 ngày
 /reset          # gỡ hết rồi đăng lại toàn bộ
 /ghimlienhe     # ghim tin liên hệ ở topic Hỗ trợ & Trả góp
 /trangthai      # tình trạng bot

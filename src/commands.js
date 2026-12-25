@@ -1,15 +1,16 @@
 // Lenh "/" tren Discord, cung ten voi bot Telegram:
-//   /uploadall | /upload <ma> | /remove <ma> | /check <ma> | /reset | /trangthai
+//   /uploadall | /upload <ma> | /remove <ma> | /check <ma> | /sold | /gop | /reset | /trangthai
 // Go trong kenh lenh rieng (COMMAND_CHANNEL_ID): ket qua hien trong kenh roi tu xoa.
 // Go o kenh khac: chi nguoi go thay.
 
-const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, escapeMarkdown } = require('discord.js');
 const config = require('./config');
 const webSync = require('./web-sync');
 const { lookupAcc, STATUS_TEXT } = require('./acc-check');
 const { formatVnd } = require('./format');
+const { parseMoney, applyStatus, DEFAULT_DAYS } = require('./acc-status');
 
-function build(name, description, withCode = false) {
+function build(name, description, withCode = false, extend = (c) => c) {
   const cmd = new SlashCommandBuilder()
     .setName(name)
     .setDescription(description)
@@ -18,18 +19,34 @@ function build(name, description, withCode = false) {
   if (withCode) {
     cmd.addIntegerOption((o) => o.setName('ma').setDescription('Mã acc').setRequired(true).setMinValue(1));
   }
-  return cmd.toJSON();
+  return extend(cmd).toJSON();
 }
+
+const buyerOption = (o) =>
+  o.setName('nguoimua').setDescription('Tên người mua').setRequired(true).setMaxLength(80);
 
 const COMMANDS = [
   build('uploadall', 'Đăng mọi acc đang bán chưa có tin'),
   build('upload', 'Đăng 1 acc (có tin cũ thì thay bằng tin mới)', true),
   build('remove', 'Xóa tin 1 acc (lưu lại acc trên web thì tự đăng lại)', true),
   build('check', 'Tài khoản, mật khẩu, tình trạng, link web của 1 acc', true),
+  build('sold', 'Đánh dấu acc đã bán trên web', true, (c) => c.addStringOption(buyerOption)),
+  build('gop', 'Đánh dấu acc đang góp trên web', true, (c) =>
+    c
+      .addStringOption((o) =>
+        o.setName('tiengop').setDescription('Tiền góp trước, vd 2000000, 2tr, 1tr5, 500k').setRequired(true)
+      )
+      .addStringOption(buyerOption)
+      .addIntegerOption((o) =>
+        o.setName('songay').setDescription('Số ngày góp (bỏ trống = 30)').setMinValue(1).setMaxValue(365)
+      )
+  ),
   build('reset', 'Xóa hết tin bán của bot rồi đăng lại toàn bộ'),
   build('trangthai', 'Tình trạng bot'),
 ];
 const NAMES = new Set(COMMANDS.map((c) => c.name));
+// Xem mat khau / ghi so ban hang: chi admin server va chu shop (nhu TG_ADMINS ben Telegram)
+const ADMIN_ONLY = new Set(['check', 'sold', 'gop']);
 
 /** Dang ky lenh cho server chua kenh lenh / kenh ban (hien ngay, khong phai cho). */
 async function registerCommands(client) {
@@ -90,7 +107,7 @@ async function checkText(ma) {
   return lines.join('\n');
 }
 
-async function run(name, ma, client, progress) {
+async function run(name, ma, client, progress, options) {
   // Bao tien do moi 5 acc; loi sua tin khong lam hong viec dang
   const onProgress = (done, total) => {
     if (done % 5 === 0) progress(`⏳ Đang đăng... ${done}/${total}`).catch(() => {});
@@ -101,6 +118,23 @@ async function run(name, ma, client, progress) {
   switch (name) {
     case 'check':
       return checkText(ma);
+    case 'sold':
+      return escapeMarkdown(
+        await applyStatus({ code: ma, status: 'SOLD', buyerName: options.getString('nguoimua').trim() })
+      );
+    case 'gop': {
+      const contributed = parseMoney(options.getString('tiengop'));
+      if (contributed === null) return '⚠️ Không hiểu số tiền góp. Ghi như: 2000000, 2.000.000, 2tr, 1tr5, 500k.';
+      return escapeMarkdown(
+        await applyStatus({
+          code: ma,
+          status: 'RESERVED',
+          contributed,
+          days: options.getInteger('songay') || DEFAULT_DAYS,
+          buyerName: options.getString('nguoimua').trim(),
+        })
+      );
+    }
     case 'upload': {
       const res = await webSync.uploadOne(client, ma);
       return res.ok ? `✅ Đã đăng acc **${ma}**.` : `⚠️ Không đăng được acc **${ma}** (${res.reason}).`;
@@ -131,11 +165,10 @@ async function run(name, ma, client, progress) {
 async function handleCommand(interaction) {
   const name = interaction.commandName;
   if (!NAMES.has(name)) return;
-  // Xem mat khau: chi admin server / chu shop (nhu TG_ADMINS ben Telegram)
-  const allowed = name === 'check' ? isFullAdmin(interaction) : isStaff(interaction);
+  const allowed = ADMIN_ONLY.has(name) ? isFullAdmin(interaction) : isStaff(interaction);
   if (!allowed) {
     await interaction.reply({
-      content: name === 'check' ? '⛔ Chỉ admin server được dùng /check.' : '⛔ Chỉ nhân viên mới dùng được lệnh này.',
+      content: ADMIN_ONLY.has(name) ? `⛔ Chỉ admin server được dùng /${name}.` : '⛔ Chỉ nhân viên mới dùng được lệnh này.',
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -157,7 +190,7 @@ async function handleCommand(interaction) {
 
   try {
     const ma = interaction.options.getInteger('ma');
-    await show(await run(name, ma === null ? '' : String(ma), interaction.client, show));
+    await show(await run(name, ma === null ? '' : String(ma), interaction.client, show, interaction.options));
   } catch (err) {
     console.error(`[CMD] /${name} loi:`, err.message);
     await show(`⚠️ Lỗi: ${err.message}`).catch(() => {});
