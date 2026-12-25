@@ -39,5 +39,7 @@ module.exports = {
   contactUrl: env('TG_CONTACT_URL', 'https://t.me/fino2401'),
   zaloUrl: env('ZALO_URL', 'https://zalo.me/0968893228'),
   webUrl: 'https://furywr.com/',
+  // Xoa tin lenh + ket qua trong nhom sau bao nhieu giay ke tu luc lenh chay xong
+  cleanupSeconds: Math.max(1, parseInt(env('TG_CLEANUP_SECONDS', '600'), 10) || 600),
   syncIntervalSeconds: Math.max(5, parseInt(env('TG_SYNC_INTERVAL_SECONDS', '10'), 10) || 10),
 };

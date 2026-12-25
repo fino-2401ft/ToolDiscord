@@ -247,7 +247,7 @@ Kho giao acc: Google Sheet tab **`Discord`** (`GOOGLE_SHEET_ID` / `SHEET_TAB=Dis
 Tự đăng / gỡ acc theo web như Discord, vào topic theo giá: **Acc Premium (5M+)**, **Acc Vip (1 - 5M)**, **Acc Giá Rẻ (<1M)**.
 Nút **Mua acc** mở web, nút **Liên hệ** mở Telegram admin (`TG_CONTACT_URL`).
 
-Lệnh (chỉ admin trong `TG_ADMINS`, gõ trong topic **WRS Admin** hoặc chat riêng với bot):
+Lệnh (chỉ admin trong `TG_ADMINS`, gõ trong nhóm kín **WRS Admin** (`TG_ADMIN_CHAT_ID`) hoặc chat riêng với bot):
 ```
 /uploadall      # đăng mọi acc đang bán chưa có tin
 /upload <mã>    # đăng 1 acc (có tin cũ thì thay)
@@ -258,7 +258,9 @@ Lệnh (chỉ admin trong `TG_ADMINS`, gõ trong topic **WRS Admin** hoặc chat
 /trangthai      # tình trạng bot
 /id             # xem ID nhóm / topic / người dùng
 ```
-> 🔒 Telegram không ẩn được từng topic: thành viên nhóm đọc được cả WRS Admin. Vì vậy `/check` luôn gửi mật khẩu qua **chat riêng** — admin phải mở bot và bấm **Start** trước.
+Trong nhóm, tin lệnh và kết quả tự xóa sau `TG_CLEANUP_SECONDS` giây (mặc định `600` = 10 phút) kể từ lúc lệnh chạy xong; bot cần quyền **xóa tin** ở nhóm kín.
+
+> 🔒 `/check` hiện kết quả ngay trong nhóm kín, nên **mọi thành viên nhóm đó đều thấy mật khẩu**. Gõ ở topic WRS Admin trong nhóm bán thì kết quả gửi qua chat riêng, vì thành viên đọc được mọi topic.
 
 `/check` đọc tài khoản, mật khẩu từ Google Sheet (tab `SHEET_TAB`), nên Sheet phải được share cho `client_email` trong `credentials.json`.
 

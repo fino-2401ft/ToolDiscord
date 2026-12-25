@@ -8,15 +8,16 @@ const { escapeHtml } = require('./card');
 const { checkText } = require('./check');
 
 const HELP =
-  '<b>Lệnh admin</b> (gõ trong topic WRS Admin hoặc chat riêng với bot)\n' +
+  '<b>Lệnh admin</b> (gõ trong nhóm WRS Admin hoặc chat riêng với bot)\n' +
   '/uploadall — đăng mọi acc đang bán chưa có tin\n' +
   '/upload &lt;mã&gt; — đăng 1 acc (có tin cũ thì thay bằng tin mới)\n' +
   '/remove &lt;mã&gt; — xóa tin 1 acc (lưu lại acc trên web thì tự đăng lại)\n' +
-  '/check &lt;mã&gt; — tài khoản, mật khẩu, tình trạng, link web (gửi qua chat riêng)\n' +
+  '/check &lt;mã&gt; — tài khoản, mật khẩu, tình trạng, link web\n' +
   '/reset — gỡ hết tin bot đã đăng rồi đăng lại toàn bộ\n' +
   '/ghimlienhe — đăng và ghim tin liên hệ ở topic Hỗ trợ &amp; Trả góp\n' +
   '/trangthai — tình trạng bot\n' +
-  '/id — xem ID nhóm / topic / người dùng';
+  '/id — xem ID nhóm / topic / người dùng\n\n' +
+  `<i>Trong nhóm, lệnh và kết quả tự xóa sau ${Math.round(config.cleanupSeconds / 60)} phút.</i>`;
 
 async function main() {
   if (!config.token) {
@@ -67,18 +68,18 @@ async function main() {
     return Boolean(from.username) && config.adminUsernames.has(from.username.toLowerCase());
   };
 
-  const isAdmin = (msg) => {
-    if (isListedAdmin(msg)) return true;
-    // Moi thanh vien nhom private rieng deu la nhan vien (KHONG ap dung cho nhom ban: khach o trong do)
-    return (
-      Boolean(config.adminChatId) &&
-      config.adminChatId !== config.groupId &&
-      String(msg.chat.id) === config.adminChatId
-    );
-  };
+  // Nhom kin rieng cua nhan vien (KHONG bao gio la nhom ban: khach o trong do)
+  const inAdminGroup = (msg) =>
+    Boolean(config.adminChatId) &&
+    config.adminChatId !== config.groupId &&
+    String(msg.chat.id) === config.adminChatId;
 
-  const reply = (msg, text) =>
-    api.call('sendMessage', {
+  // Moi thanh vien nhom kin deu la nhan vien
+  const isAdmin = (msg) => isListedAdmin(msg) || inAdminGroup(msg);
+
+  const replies = new WeakMap(); // tin lenh -> [message_id cac tin bot tra loi]
+  const reply = async (msg, text) => {
+    const sent = await api.call('sendMessage', {
       chat_id: msg.chat.id,
       ...(msg.is_topic_message ? { message_thread_id: msg.message_thread_id } : {}),
       text,
@@ -86,18 +87,39 @@ async function main() {
       link_preview_options: { is_disabled: true },
       reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
     });
+    replies.set(msg, [...(replies.get(msg) || []), sent.message_id]);
+    return sent;
+  };
 
   const inSaleGroup = (msg) => config.groupId && String(msg.chat.id) === config.groupId;
   const inAdminTopic = (msg) =>
     Boolean(config.topics.admin) && msg.is_topic_message && msg.message_thread_id === config.topics.admin;
 
-  /** Mat khau chi gui vao chat rieng: topic WRS Admin thi thanh vien nhom nao cung doc duoc. */
+  /** Lenh xong: hen gio xoa tin lenh + moi tin bot tra loi trong nhom (chat rieng thi giu lai). */
+  function scheduleCleanup(msg) {
+    const ids = replies.get(msg);
+    if (!ids || !(inSaleGroup(msg) || inAdminGroup(msg))) return;
+    setTimeout(async () => {
+      // Xoa rieng tung loai: bot thieu quyen xoa tin nguoi khac thi van xoa duoc tin cua minh
+      for (const message_ids of [ids, [msg.message_id]]) {
+        await api
+          .call('deleteMessages', { chat_id: msg.chat.id, message_ids })
+          .catch((err) => console.warn('[TG] Don tin lenh loi (bot can quyen xoa tin):', err.message));
+      }
+    }, config.cleanupSeconds * 1000);
+  }
+
+  /** Tra loi ngay trong nhom kin / chat rieng. Go o topic nhom ban (khach doc duoc) -> gui chat rieng. */
   async function handleCheck(msg, code) {
     if (!isListedAdmin(msg)) {
       await reply(msg, '⛔ Chỉ admin khai báo trong TG_ADMINS được dùng /check.');
       return;
     }
     const text = await checkText(code);
+    if (inAdminGroup(msg) || msg.chat.type === 'private') {
+      await reply(msg, text);
+      return;
+    }
     try {
       await api.call('sendMessage', {
         chat_id: msg.from.id,
@@ -110,7 +132,7 @@ async function main() {
       await reply(msg, `⚠️ Hãy mở @${escapeHtml(me.username)}, bấm <b>Start</b> rồi gõ lại /check.`);
       return;
     }
-    if (msg.chat.type !== 'private') await reply(msg, `📩 Đã gửi thông tin acc <b>${code}</b> qua chat riêng.`);
+    await reply(msg, `📩 Đã gửi thông tin acc <b>${code}</b> qua chat riêng.`);
   }
 
   async function handle(msg) {
@@ -132,15 +154,7 @@ async function main() {
           msg.from && msg.from.username ? ` (@${escapeHtml(msg.from.username)})` : ''
         }`,
       ];
-      const sent = await reply(msg, lines.join('\n'));
-      if (inSaleGroup(msg)) {
-        // Khong de rac trong nhom ban
-        setTimeout(() => {
-          api
-            .call('deleteMessages', { chat_id: msg.chat.id, message_ids: [msg.message_id, sent.message_id] })
-            .catch(() => {});
-        }, 60_000);
-      }
+      await reply(msg, lines.join('\n'));
       return;
     }
 
@@ -248,10 +262,12 @@ async function main() {
     for (const u of updates) {
       offset = u.update_id + 1;
       if (!u.message || !u.message.text) continue;
-      handle(u.message).catch(async (err) => {
-        console.error('[TG] Lenh loi:', err.message);
-        await reply(u.message, `⚠️ Lỗi: ${escapeHtml(err.message)}`).catch(() => {});
-      });
+      handle(u.message)
+        .catch(async (err) => {
+          console.error('[TG] Lenh loi:', err.message);
+          await reply(u.message, `⚠️ Lỗi: ${escapeHtml(err.message)}`).catch(() => {});
+        })
+        .finally(() => scheduleCleanup(u.message));
     }
   }
 }

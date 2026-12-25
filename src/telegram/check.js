@@ -1,5 +1,5 @@
 // Lenh /check: tinh trang acc (web) + tai khoan / mat khau (Google Sheet).
-// KHONG log noi dung tra ve; noi goi chi duoc gui vao chat rieng cua admin.
+// KHONG log noi dung tra ve; noi goi chi duoc gui vao nhom kin WRS Admin hoac chat rieng cua admin.
 
 const config = require('./config');
 const { escapeHtml } = require('./card');
