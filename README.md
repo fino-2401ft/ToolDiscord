@@ -242,6 +242,28 @@ Acc được đăng **10 giây sau lần bấm "Lưu acc" gần nhất** (web tr
 
 Kho giao acc: Google Sheet tab **`Discord`** (`GOOGLE_SHEET_ID` / `SHEET_TAB=Discord`). Giá trên sheet tính **nghìn đồng**.
 
+
+### ✈️ Bot Telegram (container `telegram`)
+Tự đăng / gỡ acc theo web như Discord, vào topic theo giá: **Acc Premium (5M+)**, **Acc Vip (1 - 5M)**, **Acc Giá Rẻ (<1M)**.
+Nút **Mua acc** mở web, nút **Liên hệ** mở Telegram admin (`TG_CONTACT_URL`).
+
+Lệnh (chỉ admin trong `TG_ADMINS`, gõ trong topic **WRS Admin** hoặc chat riêng với bot):
+```
+/uploadall      # đăng mọi acc đang bán chưa có tin
+/upload <mã>    # đăng 1 acc (có tin cũ thì thay)
+/remove <mã>    # xóa tin 1 acc
+/check <mã>     # tài khoản, mật khẩu, tình trạng, link web
+/reset          # gỡ hết rồi đăng lại toàn bộ
+/ghimlienhe     # ghim tin liên hệ ở topic Hỗ trợ & Trả góp
+/trangthai      # tình trạng bot
+/id             # xem ID nhóm / topic / người dùng
+```
+> 🔒 Telegram không ẩn được từng topic: thành viên nhóm đọc được cả WRS Admin. Vì vậy `/check` luôn gửi mật khẩu qua **chat riêng** — admin phải mở bot và bấm **Start** trước.
+
+`/check` đọc tài khoản, mật khẩu từ Google Sheet (tab `SHEET_TAB`), nên Sheet phải được share cho `client_email` trong `credentials.json`.
+
+Cài đặt: bot làm admin nhóm với quyền **xóa tin** + **ghim tin**; gõ `/id` trong từng topic để lấy ID, điền các biến `TG_*` trong `.env`, rồi chạy `docker compose up -d telegram`.
+
 ---
 
 ## 10. Mua đồng thời nhiều người

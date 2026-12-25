@@ -26,9 +26,10 @@ module.exports = {
     premium: topic('TG_TOPIC_PREMIUM'), // >= 5tr
     vip: topic('TG_TOPIC_VIP'), // 1tr - < 5tr
     giaRe: topic('TG_TOPIC_GIA_RE'), // < 1tr
-    contact: topic('TG_TOPIC_CONTACT'),
+    contact: topic('TG_TOPIC_CONTACT'), // "Ho tro & Tra gop"
+    admin: topic('TG_TOPIC_ADMIN'), // "WRS Admin": noi go lenh quan ly trong nhom ban
   },
-  // Nhom private "WRS Admin": noi go lenh quan ly
+  // (Tuy chon) nhom private rieng cho nhan vien, KHAC nhom ban
   adminChatId: env('TG_ADMIN_CHAT_ID'),
   adminIds: new Set(admins.filter((a) => /^\d+$/.test(a))),
   adminUsernames: new Set(

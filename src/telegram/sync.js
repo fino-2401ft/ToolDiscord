@@ -266,13 +266,13 @@ async function tickInner() {
   const live = new Set(items.map((i) => String(i.publicCode)));
 
   if (!state.seeded) {
-    // Lan dau: chi ghi nhan acc dang co, khong dang hang loat. Dang het bang /dangall.
+    // Lan dau: chi ghi nhan acc dang co, khong dang hang loat. Dang het bang /uploadall.
     for (const code of live) {
       if (!state.posted[code]) state.posted[code] = { seeded: true, at: Date.now() };
     }
     state.seeded = true;
     save();
-    console.log(`[TG-SYNC] Seed ${live.size} ma (chua dang). Go /dangall de dang toan bo.`);
+    console.log(`[TG-SYNC] Seed ${live.size} ma (chua dang). Go /uploadall de dang toan bo.`);
     return;
   }
 
@@ -341,7 +341,7 @@ function postAll() {
         } else fail += 1;
       } catch (err) {
         fail += 1;
-        console.error(`[TG-SYNC] /dangall loi acc ${ma}:`, err.message);
+        console.error(`[TG-SYNC] /uploadall loi acc ${ma}:`, err.message);
       }
     }
     save();

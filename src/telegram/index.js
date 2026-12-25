@@ -5,14 +5,16 @@ const config = require('./config');
 const { createApi, sleep } = require('./api');
 const sync = require('./sync');
 const { escapeHtml } = require('./card');
+const { checkText } = require('./check');
 
 const HELP =
-  '<b>Lệnh admin</b> (gõ trong nhóm WRS Admin)\n' +
-  '/dang &lt;mã&gt; — đăng lại 1 acc (xóa tin cũ nếu có)\n' +
-  '/go &lt;mã&gt; — gỡ tin 1 acc (lưu lại acc trên web thì tự đăng lại)\n' +
-  '/dangall — đăng mọi acc đang bán chưa có tin\n' +
+  '<b>Lệnh admin</b> (gõ trong topic WRS Admin hoặc chat riêng với bot)\n' +
+  '/uploadall — đăng mọi acc đang bán chưa có tin\n' +
+  '/upload &lt;mã&gt; — đăng 1 acc (có tin cũ thì thay bằng tin mới)\n' +
+  '/remove &lt;mã&gt; — xóa tin 1 acc (lưu lại acc trên web thì tự đăng lại)\n' +
+  '/check &lt;mã&gt; — tài khoản, mật khẩu, tình trạng, link web (gửi qua chat riêng)\n' +
   '/reset — gỡ hết tin bot đã đăng rồi đăng lại toàn bộ\n' +
-  '/ghimlienhe — đăng và ghim tin liên hệ ở topic Liên hệ admin\n' +
+  '/ghimlienhe — đăng và ghim tin liên hệ ở topic Hỗ trợ &amp; Trả góp\n' +
   '/trangthai — tình trạng bot\n' +
   '/id — xem ID nhóm / topic / người dùng';
 
@@ -32,14 +34,21 @@ async function main() {
   // Bot chua tung dung webhook, nhung goi cho chac de getUpdates khong bi 409.
   await api.call('deleteWebhook', { drop_pending_updates: false }).catch(() => {});
 
-  if (config.adminChatId) {
+  // Menu lenh chi hien cho admin nhom ban, admin chat rieng voi bot va nhom nhan vien
+  const scopes = [...config.adminIds].map((id) => ({ type: 'chat', chat_id: Number(id) }));
+  if (config.groupId) scopes.push({ type: 'chat_administrators', chat_id: config.groupId });
+  if (config.adminChatId && config.adminChatId !== config.groupId) {
+    scopes.push({ type: 'chat', chat_id: config.adminChatId });
+  }
+  for (const scope of scopes) {
     await api
       .call('setMyCommands', {
-        scope: { type: 'chat', chat_id: config.adminChatId },
+        scope,
         commands: [
-          { command: 'dang', description: 'Đăng lại 1 acc: /dang <mã>' },
-          { command: 'go', description: 'Gỡ tin 1 acc: /go <mã>' },
-          { command: 'dangall', description: 'Đăng mọi acc chưa có tin' },
+          { command: 'uploadall', description: 'Đăng mọi acc đang bán chưa có tin' },
+          { command: 'upload', description: 'Đăng 1 acc: /upload <mã>' },
+          { command: 'remove', description: 'Xóa tin 1 acc: /remove <mã>' },
+          { command: 'check', description: 'Xem thông tin acc: /check <mã>' },
           { command: 'reset', description: 'Gỡ hết rồi đăng lại toàn bộ' },
           { command: 'ghimlienhe', description: 'Ghim tin liên hệ' },
           { command: 'trangthai', description: 'Tình trạng bot' },
@@ -51,12 +60,21 @@ async function main() {
 
   sync.startSync(api);
 
-  const isAdmin = (msg) => {
+  // Admin khai bao trong TG_ADMINS
+  const isListedAdmin = (msg) => {
     const from = msg.from || {};
     if (config.adminIds.has(String(from.id))) return true;
-    if (from.username && config.adminUsernames.has(from.username.toLowerCase())) return true;
-    // Moi thanh vien nhom private WRS Admin deu la nhan vien
-    return Boolean(config.adminChatId) && String(msg.chat.id) === config.adminChatId;
+    return Boolean(from.username) && config.adminUsernames.has(from.username.toLowerCase());
+  };
+
+  const isAdmin = (msg) => {
+    if (isListedAdmin(msg)) return true;
+    // Moi thanh vien nhom private rieng deu la nhan vien (KHONG ap dung cho nhom ban: khach o trong do)
+    return (
+      Boolean(config.adminChatId) &&
+      config.adminChatId !== config.groupId &&
+      String(msg.chat.id) === config.adminChatId
+    );
   };
 
   const reply = (msg, text) =>
@@ -70,6 +88,30 @@ async function main() {
     });
 
   const inSaleGroup = (msg) => config.groupId && String(msg.chat.id) === config.groupId;
+  const inAdminTopic = (msg) =>
+    Boolean(config.topics.admin) && msg.is_topic_message && msg.message_thread_id === config.topics.admin;
+
+  /** Mat khau chi gui vao chat rieng: topic WRS Admin thi thanh vien nhom nao cung doc duoc. */
+  async function handleCheck(msg, code) {
+    if (!isListedAdmin(msg)) {
+      await reply(msg, '⛔ Chỉ admin khai báo trong TG_ADMINS được dùng /check.');
+      return;
+    }
+    const text = await checkText(code);
+    try {
+      await api.call('sendMessage', {
+        chat_id: msg.from.id,
+        text,
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+      });
+    } catch (err) {
+      if (err.code !== 403 && !/chat not found/i.test(err.description || '')) throw err;
+      await reply(msg, `⚠️ Hãy mở @${escapeHtml(me.username)}, bấm <b>Start</b> rồi gõ lại /check.`);
+      return;
+    }
+    if (msg.chat.type !== 'private') await reply(msg, `📩 Đã gửi thông tin acc <b>${code}</b> qua chat riêng.`);
+  }
 
   async function handle(msg) {
     const text = String(msg.text || '').trim();
@@ -104,13 +146,13 @@ async function main() {
 
     if (!isAdmin(msg)) return;
 
-    if (inSaleGroup(msg)) {
-      // Lenh quan ly khong chay trong nhom ban (tranh rac tin) — xoa lenh, nhac sang nhom admin
+    if (inSaleGroup(msg) && !inAdminTopic(msg)) {
+      // Trong nhom ban, lenh chi chay o topic WRS Admin — go nham topic khac thi xoa lenh
       await api.call('deleteMessage', { chat_id: msg.chat.id, message_id: msg.message_id }).catch(() => {});
       return;
     }
 
-    const needSync = ['dang', 'go', 'dangall', 'reset', 'ghimlienhe'];
+    const needSync = ['upload', 'remove', 'uploadall', 'reset', 'ghimlienhe'];
     if (needSync.includes(cmd) && !sync.isConfigured()) {
       await reply(msg, '⚠️ Chưa cấu hình đủ TG_GROUP_ID và 3 topic bán trong .env.');
       return;
@@ -136,8 +178,14 @@ async function main() {
         return;
       }
 
-      case 'dang': {
-        if (!/^\d+$/.test(arg)) return void (await reply(msg, 'Cú pháp: /dang &lt;mã&gt;'));
+      case 'check': {
+        if (!/^\d+$/.test(arg)) return void (await reply(msg, 'Cú pháp: /check &lt;mã&gt;'));
+        await handleCheck(msg, arg);
+        return;
+      }
+
+      case 'upload': {
+        if (!/^\d+$/.test(arg)) return void (await reply(msg, 'Cú pháp: /upload &lt;mã&gt;'));
         const res = await sync.postOne(arg);
         await reply(
           msg,
@@ -146,19 +194,19 @@ async function main() {
         return;
       }
 
-      case 'go': {
-        if (!/^\d+$/.test(arg)) return void (await reply(msg, 'Cú pháp: /go &lt;mã&gt;'));
+      case 'remove': {
+        if (!/^\d+$/.test(arg)) return void (await reply(msg, 'Cú pháp: /remove &lt;mã&gt;'));
         const ok = await sync.removeOne(arg);
-        await reply(msg, ok ? `🗑 Đã gỡ tin acc <b>${arg}</b>.` : `⚠️ Acc <b>${arg}</b> không có tin đang đăng.`);
+        await reply(msg, ok ? `🗑 Đã xóa tin acc <b>${arg}</b>.` : `⚠️ Acc <b>${arg}</b> không có tin đang đăng.`);
         return;
       }
 
-      case 'dangall': {
+      case 'uploadall': {
         await reply(msg, '⏳ Đang đăng các acc chưa có tin (Telegram giới hạn ~20 tin/phút nên sẽ hơi lâu)...');
         const r = await sync.postAll();
         await reply(
           msg,
-          `✅ /dangall xong: đăng mới <b>${r.ok}</b>, đã có sẵn <b>${r.skip}</b>, lỗi/bỏ <b>${r.fail}</b> (tổng ${r.total}).`
+          `✅ /uploadall xong: đăng mới <b>${r.ok}</b>, đã có sẵn <b>${r.skip}</b>, lỗi/bỏ <b>${r.fail}</b> (tổng ${r.total}).`
         );
         return;
       }
