@@ -34,6 +34,7 @@ const { startPoller } = require('./poller');
 const { startWebSync, handleDangWeb } = require('./web-sync');
 const { handleSupportButton, handleBuyButton } = require('./support');
 const { handleXoaAnh } = require('./images');
+const { registerCommands, handleCommand } = require('./commands');
 
 const client = new Client({
   intents: [
@@ -50,6 +51,7 @@ client.once(Events.ClientReady, (c) => {
   penalties.load(); // nap lai trang thai khoa mua cua nguoi dung
   startPoller(client);
   startWebSync(client); // acc moi tren web -> dang Discord
+  registerCommands(client).catch((err) => console.error('[CMD] Dang ky lenh loi:', err.message));
 });
 
 client.on(Events.MessageCreate, async (message) => {
@@ -78,6 +80,10 @@ client.on(Events.MessageCreate, async (message) => {
 
 // Nut tren card: thanh toan do web xu ly, bot chi dua link / thong tin lien he.
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isChatInputCommand()) {
+    await handleCommand(interaction);          // /uploadall /upload /remove /check /reset /trangthai
+    return;
+  }
   if (!interaction.isButton()) return;
   if (interaction.customId.startsWith('support:')) {
     await handleSupportButton(interaction);  // Ho tro & Tra gop: Zalo / DM Discord chu shop

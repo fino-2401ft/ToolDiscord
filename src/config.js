@@ -99,6 +99,9 @@ const config = {
   buyMaxUnpaid: parseInt(optional('BUY_MAX_UNPAID', '3'), 10),
   buyLockHours: parseInt(optional('BUY_LOCK_HOURS', '24'), 10),
 
+  // Lenh /: xoa ket qua trong kenh lenh rieng sau bao nhieu giay
+  commandCleanupSeconds: Math.max(1, parseInt(optional('DISCORD_CLEANUP_SECONDS', '600'), 10) || 600),
+
   // Lenh
   commandPrefix: 'buyacc',       // khach/nhan vien go chu de mua (du phong)
   postCommandPrefix: 'dangacc',  // nhan vien dang card anh + nut Mua

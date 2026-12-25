@@ -149,6 +149,18 @@ là bot đã chạy ngon.
 
 Lệnh chỉ có tác dụng trong **kênh bán acc** (`BUY_CHANNEL_ID`) hoặc **kênh lệnh riêng** (`COMMAND_CHANNEL_ID`).
 
+### ⚡ Lệnh `/` (cùng tên với bot Telegram)
+```
+/uploadall      # đăng mọi acc đang bán chưa có tin
+/upload <mã>    # đăng 1 acc (có tin cũ thì thay)
+/remove <mã>    # xóa tin 1 acc (lưu lại acc trên web thì tự đăng lại)
+/check <mã>     # tài khoản, mật khẩu, tình trạng, link web — chỉ admin server / chủ shop
+/reset          # xóa hết tin bán của bot rồi đăng lại
+/trangthai      # tình trạng bot
+```
+Gõ trong `COMMAND_CHANNEL_ID` (kênh phải ẩn với @everyone): kết quả hiện trong kênh rồi tự xóa sau `DISCORD_CLEANUP_SECONDS` giây (mặc định 10 phút). Gõ ở kênh khác: chỉ người gõ thấy.
+Các lệnh chữ cũ bên dưới vẫn dùng được.
+
 ### 🟢 `dangacc` — thêm & đăng acc *(chỉ nhân viên / admin)*
 ```
 dangacc <username>|<password>|<giá>|<trạng thái>|<mô tả>

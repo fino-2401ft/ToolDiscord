@@ -438,7 +438,7 @@ async function tick(client) {
       .sort((a, b) => readyTime(a) - readyTime(b));
 
     for (const item of fresh) {
-      if (paused) break;
+      if (paused) break; // co lenh dang cho
       const ma = String(item.publicCode);
       try {
         await postWebAccount(client, ma, { force: false });
@@ -453,6 +453,90 @@ async function tick(client) {
   } finally {
     running = false;
   }
+}
+
+// ---- Thao tac cho lenh / (commands.js): tung lenh mot, dung tick trong luc chay ----
+
+let chain = Promise.resolve();
+function withPause(fn) {
+  const p = chain.then(async () => {
+    paused = true;
+    try {
+      while (running) await new Promise((r) => setTimeout(r, 200)); // cho tick dang chay dung lai
+      load();
+      return await fn();
+    } finally {
+      paused = false;
+    }
+  });
+  chain = p.catch(() => {});
+  return p;
+}
+
+/** Dang moi acc dang ban chua co tin tren kenh. */
+function uploadAll(client) {
+  return withPause(async () => {
+    state.seeded = true;
+    const listed = new Set();
+    for (const channelId of channelIdsToScan()) {
+      const channel = await client.channels.fetch(channelId);
+      if (!channel?.messages?.fetch) continue;
+      for (const msg of await fetchRecentMessages(channel, 500)) {
+        if (isListingMessage(msg, client.user.id)) listed.add(String(messageCode(msg)));
+      }
+    }
+    const items = await listAvailableAccounts();
+    items.sort((a, b) => readyTime(a) - readyTime(b));
+    const result = { ok: 0, skip: 0, fail: 0, total: items.length };
+    for (const item of items) {
+      const ma = String(item.publicCode);
+      if (listed.has(ma)) {
+        result.skip += 1;
+        continue;
+      }
+      try {
+        const res = await postWebAccount(client, ma, { force: false });
+        if (res.ok) result.ok += 1;
+        else if (res.reason === 'already_posted') result.skip += 1;
+        else result.fail += 1;
+        await new Promise((r) => setTimeout(r, 500));
+      } catch (err) {
+        result.fail += 1;
+        console.error(`[WEB-SYNC] /uploadall loi acc ${ma}:`, err.message);
+      }
+    }
+    save();
+    return result;
+  });
+}
+
+function uploadOne(client, code) {
+  return withPause(() => postWebAccount(client, code, { force: true }));
+}
+
+/** Xoa tin cua 1 ma; chi tu dang lai khi admin luu acc tren web. Tra ve so tin da xoa. */
+function removeOne(client, code) {
+  return withPause(async () => {
+    const found = await findListingsForCode(client, code);
+    for (const msg of found) await msg.delete();
+    if (found.length) {
+      state.posted[String(code)] = { cleared: true, at: Date.now() };
+      save();
+    }
+    return found.length;
+  });
+}
+
+function resetAll(client) {
+  return withPause(async () => {
+    const deleted = await deleteAllBotListings(client);
+    return { deleted, ...(await repostAllFromWeb(client)) };
+  });
+}
+
+function status() {
+  if (!running && !paused) load();
+  return { posted: Object.values(state.posted).filter((e) => e?.messageId).length, busy: running || paused };
 }
 
 function startWebSync(client) {
@@ -565,4 +649,9 @@ module.exports = {
   repostAllFromWeb,
   findListingsForCode,
   load,
+  uploadAll,
+  uploadOne,
+  removeOne,
+  resetAll,
+  status,
 };
